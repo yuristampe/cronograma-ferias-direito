@@ -1,0 +1,1563 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cronograma de Férias — Direito UFRJ (FND)</title>
+
+  <!-- Fontes Google: Plus Jakarta Sans + Playfair Display -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            fnd: {
+              DEFAULT: '#5C1A2A',
+              hover: '#7A2439',
+              light: '#F4ECEE',
+              border: '#E6D4D8',
+            },
+            slateNavy: '#2B3A4A',
+            cream: '#FAF8F5',
+          },
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            serif: ['"Playfair Display"', 'Georgia', 'serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Lucide Icons & Chart.js via CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <style>
+    /* Ajustes finos de suavidade e barra de rolagem */
+    html {
+      scroll-behavior: smooth;
+    }
+    body {
+      background-color: #FAF8F5;
+      color: #1F2937;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    }
+    .tab-btn-active {
+      background-color: #5C1A2A;
+      color: #FFFFFF;
+      box-shadow: 0 2px 8px rgba(92, 26, 42, 0.25);
+    }
+    .tab-btn-inactive {
+      background-color: transparent;
+      color: #4B5563;
+    }
+    .tab-btn-inactive:hover {
+      background-color: #F4ECEE;
+      color: #5C1A2A;
+    }
+    .progress-transition {
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .card-transition {
+      transition: all 0.22s ease;
+    }
+    /* Animação do Toast */
+    @keyframes toastIn {
+      0% { opacity: 0; transform: translateY(16px) scale(0.96); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .toast-enter {
+      animation: toastIn 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-fnd/20 selection:text-fnd">
+
+  <!-- ==================== STICKY HEADER ==================== -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-gray-200/90 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <!-- Linha superior: Marca + Mini-KPIs ao vivo + Ações -->
+      <div class="py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <!-- Identidade -->
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-fnd text-white flex items-center justify-center shadow-sm shrink-0">
+              <i data-lucide="scale" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h1 class="font-serif text-lg sm:text-xl font-bold text-fnd leading-tight tracking-tight">
+                Férias Direito UFRJ
+              </h1>
+              <p class="text-xs text-gray-500 font-medium">
+                14/12/2026 a 15/03/2027 • 2h/dia (Seg–Sex)
+              </p>
+            </div>
+          </div>
+
+          <!-- Botões de utilidade no mobile -->
+          <div class="flex lg:hidden items-center gap-1.5">
+            <button onclick="exportBackup()" title="Exportar Backup (JSON)" class="p-2 rounded-lg text-gray-500 hover:text-fnd hover:bg-fnd-light transition-colors">
+              <i data-lucide="download" class="w-4 h-4"></i>
+            </button>
+            <button onclick="triggerImport()" title="Importar Backup (JSON)" class="p-2 rounded-lg text-gray-500 hover:text-fnd hover:bg-fnd-light transition-colors">
+              <i data-lucide="upload" class="w-4 h-4"></i>
+            </button>
+            <button onclick="openResetModal()" title="Zerar Progresso" class="p-2 rounded-lg text-gray-500 hover:text-red-600 hover:bg-red-50 transition-colors">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Mini-resumo ao vivo (sempre visível) -->
+        <div class="flex-1 max-w-md lg:mx-6 bg-cream border border-gray-200/80 rounded-xl px-3.5 py-2">
+          <div class="flex items-center justify-between text-xs font-semibold mb-1.5 gap-2">
+            <span class="text-fnd flex items-center gap-1.5">
+              <i data-lucide="trending-up" class="w-3.5 h-3.5"></i>
+              <span id="header-pct">0,0%</span>
+            </span>
+            <span class="text-gray-700" id="header-hours">0,0h / 118,0h</span>
+            <span class="text-gray-500" id="header-days">0/59 dias</span>
+          </div>
+          <div class="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
+            <div id="header-progress-bar" class="h-full bg-gradient-to-r from-fnd to-emerald-500 rounded-full progress-transition" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Botões de utilidade no desktop -->
+        <div class="hidden lg:flex items-center gap-1.5">
+          <button onclick="exportBackup()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-gray-600 hover:text-fnd hover:bg-fnd-light transition-colors" title="Exportar Backup JSON">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Backup</span>
+          </button>
+          <button onclick="triggerImport()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-gray-600 hover:text-fnd hover:bg-fnd-light transition-colors" title="Importar Backup JSON">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+            <span>Importar</span>
+          </button>
+          <button onclick="openResetModal()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-gray-500 hover:text-red-600 hover:bg-red-50 transition-colors" title="Zerar todo o progresso">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>Zerar</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Navegação principal em 3 abas -->
+      <nav class="flex items-center gap-1.5 pb-2.5 overflow-x-auto no-scrollbar" aria-label="Abas principais">
+        <button id="nav-dashboard" onclick="switchTab('dashboard')" class="tab-btn-active inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all whitespace-nowrap">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          <span>Dashboard & KPIs</span>
+        </button>
+        <button id="nav-schedule" onclick="switchTab('schedule')" class="tab-btn-inactive inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all whitespace-nowrap">
+          <i data-lucide="calendar-check-2" class="w-4 h-4"></i>
+          <span>Cronograma Diário</span>
+        </button>
+        <button id="nav-syllabus" onclick="switchTab('syllabus')" class="tab-btn-inactive inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all whitespace-nowrap">
+          <i data-lucide="book-open-text" class="w-4 h-4"></i>
+          <span>Ementas & Bibliografia</span>
+        </button>
+      </nav>
+    </div>
+    <!-- Input oculto para importar JSON -->
+    <input type="file" id="import-file-input" accept="application/json" class="hidden" onchange="handleImportFile(event)" />
+  </header>
+
+  <!-- ==================== CONTEÚDO PRINCIPAL ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- ==================== ABA 1: DASHBOARD & KPIs ==================== -->
+    <section id="tab-dashboard" class="space-y-6">
+      <!-- Banner de Boas-vindas + Atalho Rápido -->
+      <div class="bg-gradient-to-r from-fnd to-[#7A2439] rounded-2xl p-5 sm:p-6 text-white shadow-md flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-xs font-semibold mb-2">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            <span>Faculdade Nacional de Direito • UFRJ</span>
+          </div>
+          <h2 class="font-serif text-xl sm:text-2xl font-bold">Painel de Controle das Férias</h2>
+          <p class="text-white/85 text-sm mt-1">
+            Acompanhe suas 118,0h de estudo distribuídas com foco em Inglês, Civil I & II, Constitucional I e Penal I & II.
+          </p>
+        </div>
+        <button onclick="switchTab('schedule')" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white text-fnd font-bold text-sm shadow-sm hover:bg-fnd-light transition-all shrink-0">
+          <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+          <span>Ir para o Cronograma Diário</span>
+          <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- 5 Cards de KPI no topo -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <!-- KPI 1 -->
+        <div class="bg-white rounded-2xl p-4 border border-gray-200/80 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-gray-500">Horas Totais Planejadas</span>
+            <div class="w-8 h-8 rounded-lg bg-fnd-light text-fnd flex items-center justify-center">
+              <i data-lucide="clock" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div class="text-2xl font-extrabold text-gray-900">118,0h</div>
+          <p class="text-xs text-gray-500 mt-1">Média de 2,0h/dia útil · Seg–Sex</p>
+        </div>
+
+        <!-- KPI 2 -->
+        <div class="bg-white rounded-2xl p-4 border border-gray-200/80 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-gray-500">Horas Já Concluídas</span>
+            <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <i data-lucide="check-circle" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div id="kpi-hours-done" class="text-2xl font-extrabold text-emerald-600">0,0h</div>
+          <p id="kpi-hours-rem" class="text-xs text-gray-500 mt-1">Restam 118,0h</p>
+        </div>
+
+        <!-- KPI 3 -->
+        <div class="bg-white rounded-2xl p-4 border border-gray-200/80 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-gray-500">Progresso Geral (%)</span>
+            <div class="w-8 h-8 rounded-lg bg-fnd-light text-fnd flex items-center justify-center">
+              <i data-lucide="target" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div id="kpi-pct-done" class="text-2xl font-extrabold text-fnd">0,0%</div>
+          <div class="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden mt-2">
+            <div id="kpi-pct-bar" class="h-full bg-fnd rounded-full progress-transition" style="width: 0%"></div>
+          </div>
+          <p class="text-[11px] text-gray-500 mt-1">Meta: 100% até 15/03/2027</p>
+        </div>
+
+        <!-- KPI 4 -->
+        <div class="bg-white rounded-2xl p-4 border border-gray-200/80 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-gray-500">Dias Concluídos</span>
+            <div class="w-8 h-8 rounded-lg bg-slate-100 text-slateNavy flex items-center justify-center">
+              <i data-lucide="calendar-days" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div id="kpi-days-done" class="text-2xl font-extrabold text-slateNavy">0 de 59</div>
+          <p class="text-xs text-gray-500 mt-1">59 dias úteis + 7 folgas festivas</p>
+        </div>
+
+        <!-- KPI 5 -->
+        <div class="bg-white rounded-2xl p-4 border border-gray-200/80 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-gray-500">Fins de Semana Livres</span>
+            <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+              <i data-lucide="sun" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div class="text-2xl font-extrabold text-amber-700">26 dias</div>
+          <p class="text-xs text-gray-500 mt-1">Sáb/Dom — Zero estudo!</p>
+        </div>
+      </div>
+
+      <!-- Seção 1: Progresso por Pilar de Estudo -->
+      <div class="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-5">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-gray-900 flex items-center gap-2">
+              <span class="w-2 h-6 rounded-full bg-fnd inline-block"></span>
+              Progresso por Pilar de Estudo (Ordem de Prioridade)
+            </h3>
+            <p class="text-xs text-gray-500 mt-0.5">Distribuição respeitando a ordem exata de prioridade definida.</p>
+          </div>
+          <span class="text-xs font-semibold px-3 py-1 rounded-full bg-fnd-light text-fnd self-start sm:self-auto">
+            Total Geral: 118,0h
+          </span>
+        </div>
+        <div id="pillars-container" class="space-y-3"></div>
+      </div>
+
+      <!-- Seção 1B: Avanço Individual por Ementa de Direito -->
+      <div class="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-5 sm:p-6">
+        <div class="mb-4">
+          <h3 class="text-base sm:text-lg font-bold text-gray-900 flex items-center gap-2">
+            <span class="w-2 h-6 rounded-full bg-slateNavy inline-block"></span>
+            Avanço Individual por Ementa de Direito
+          </h3>
+          <p class="text-xs text-gray-500 mt-0.5">Acompanhe separadamente cada disciplina jurídica da FND/UFRJ.</p>
+        </div>
+        <div id="law-subjects-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5"></div>
+      </div>
+
+      <!-- Dois Gráficos Interativos (Chart.js) -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-5">
+          <h3 class="text-sm sm:text-base font-bold text-gray-900 mb-1">Horas Planejadas vs. Realizadas por Pilar</h3>
+          <p class="text-xs text-gray-500 mb-4">Atualização em tempo real ao concluir cada dia</p>
+          <div class="relative h-64">
+            <canvas id="chart-pillars"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-5">
+          <h3 class="text-sm sm:text-base font-bold text-gray-900 mb-1">Carga Horária Semanal (Semanas 01 a 14)</h3>
+          <p class="text-xs text-gray-500 mb-4">Semanas 02, 03 e 09 com redução pelas folgas festivas</p>
+          <div class="relative h-64">
+            <canvas id="chart-weeks"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Seção 2: Carga Horária e Avanço Semana a Semana -->
+      <div class="bg-white rounded-2xl border border-gray-200/80 shadow-sm overflow-hidden">
+        <div class="p-5 sm:p-6 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-gray-900 flex items-center gap-2">
+              <span class="w-2 h-6 rounded-full bg-fnd inline-block"></span>
+              Carga Horária e Avanço Semana a Semana
+            </h3>
+            <p class="text-xs text-gray-500 mt-0.5">Clique em qualquer semana para abrir diretamente os dias dela no Cronograma Diário.</p>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-cream text-[11px] font-bold uppercase tracking-wider text-gray-500 border-b border-gray-200">
+                <th class="py-3 px-4">Semana</th>
+                <th class="py-3 px-4">Período (Seg–Sex)</th>
+                <th class="py-3 px-4">Foco Principal</th>
+                <th class="py-3 px-4 text-center">Horas</th>
+                <th class="py-3 px-4 text-center">Dias</th>
+                <th class="py-3 px-4 w-40">Progresso</th>
+              </tr>
+            </thead>
+            <tbody id="weeks-table-body" class="divide-y divide-gray-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 2: CRONOGRAMA DIÁRIO ==================== -->
+    <section id="tab-schedule" class="hidden space-y-5">
+      <!-- Faixa de Rotina Fixa Semanal -->
+      <div class="bg-fnd-light border border-fnd-border rounded-2xl p-4 flex flex-col md:flex-row md:items-center gap-3">
+        <div class="flex items-center gap-2 text-fnd font-bold text-xs uppercase tracking-wider shrink-0">
+          <i data-lucide="repeat" class="w-4 h-4"></i>
+          <span>Rotina Fixa Semanal:</span>
+        </div>
+        <div class="text-xs sm:text-sm text-gray-700 font-medium leading-relaxed">
+          <span class="font-bold text-fnd">Seg:</span> Inglês (2h) •
+          <span class="font-bold text-fnd">Ter:</span> Civil I (1h30) + Inglês (30m) •
+          <span class="font-bold text-fnd">Qua:</span> Const. I (2h) •
+          <span class="font-bold text-fnd">Qui:</span> Civil II (1h30) + Inglês (30m) •
+          <span class="font-bold text-fnd">Sex:</span> Penal I/II alternado (1h30) + Inglês (30m)
+        </div>
+      </div>
+
+      <!-- Barra de Filtros -->
+      <div class="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-4 space-y-3.5">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <!-- Filtro Semana -->
+          <div>
+            <label for="filter-week" class="block text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1">Semana</label>
+            <select id="filter-week" onchange="renderSchedule()" class="w-full rounded-xl border border-gray-200 bg-cream px-3 py-2 text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-fnd/30 focus:border-fnd">
+              <option value="all">Todas as Semanas (01 a 14)</option>
+            </select>
+          </div>
+
+          <!-- Filtro Status -->
+          <div>
+            <label for="filter-status" class="block text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1">Status</label>
+            <select id="filter-status" onchange="renderSchedule()" class="w-full rounded-xl border border-gray-200 bg-cream px-3 py-2 text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-fnd/30 focus:border-fnd">
+              <option value="all">Todos os dias</option>
+              <option value="pending">Pendentes</option>
+              <option value="completed">Concluídos</option>
+              <option value="holiday">Folgas Festivas</option>
+            </select>
+          </div>
+
+          <!-- Busca rápida -->
+          <div>
+            <label for="filter-search" class="block text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1">Buscar tema da ementa</label>
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="filter-search" type="text" oninput="renderSchedule()" placeholder="Ex: Prescrição, Obrigações, Tipicidade..." class="w-full rounded-xl border border-gray-200 bg-cream pl-9 pr-3 py-2 text-sm text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-fnd/30 focus:border-fnd" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Chips de Matéria -->
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400 mr-1">Matéria:</span>
+          <div id="subject-chips" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Lista de Cards Agrupados por Semana -->
+      <div id="schedule-container" class="space-y-6"></div>
+    </section>
+
+    <!-- ==================== ABA 3: EMENTAS & BIBLIOGRAFIA ==================== -->
+    <section id="tab-syllabus" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-5 sm:p-6">
+        <h2 class="font-serif text-xl sm:text-2xl font-bold text-fnd">Ementas & Bibliografia — FND/UFRJ</h2>
+        <p class="text-sm text-gray-600 mt-1">
+          Acompanhe o conteúdo programático completo de cada disciplina. Os tópicos são marcados automaticamente conforme você conclui os dias no Cronograma Diário.
+        </p>
+      </div>
+
+      <div id="syllabus-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-6"></div>
+
+      <!-- Card de Datas Festivas -->
+      <div class="bg-amber-50/80 border border-amber-300/80 rounded-2xl p-5 sm:p-6">
+        <div class="flex items-center gap-2.5 mb-3">
+          <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+            <i data-lucide="party-popper" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-amber-900">Datas Festivas Sem Estudo (Já Descontadas)</h3>
+            <p class="text-xs text-amber-800/80">7 dias úteis bloqueados automaticamente com 0,0h para descanso e celebrações.</p>
+          </div>
+        </div>
+        <div id="holidays-summary-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 mt-4"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== MODAL DE CONFIRMAÇÃO (ZERAR PROGRESSO) ==================== -->
+  <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/45 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-gray-900">Zerar todo o progresso?</h3>
+          <p class="text-xs text-gray-500">Esta ação desmarcará todos os dias concluídos.</p>
+        </div>
+      </div>
+      <p class="text-sm text-gray-600 mb-5">
+        Suas marcações de conclusão e anotações salvas neste navegador serão apagadas. Recomendamos fazer um <strong>Backup</strong> antes, se desejar guardar o histórico.
+      </p>
+      <div class="flex items-center justify-end gap-2.5">
+        <button onclick="closeResetModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-100 transition-colors">
+          Cancelar
+        </button>
+        <button onclick="confirmResetProgress()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-red-600 text-white hover:bg-red-700 transition-colors shadow-sm">
+          Sim, zerar tudo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CONTAINER DE TOASTS ==================== -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== SCRIPT DA APLICAÇÃO ==================== -->
+  <script>
+    // =========================================================================
+    // 1. DADOS BASE E EMENTAS EXATAS (14/12/2026 a 15/03/2027)
+    // =========================================================================
+    const STORAGE_KEY = 'fnd_ufrj_ferias_2026_2027_v1';
+
+    const HOLIDAYS = {
+      '2026-12-24': 'Véspera de Natal — Folga Festiva (sem estudo)',
+      '2026-12-25': 'Natal — Feriado Nacional (sem estudo)',
+      '2026-12-31': 'Véspera de Ano Novo — Folga Festiva (sem estudo)',
+      '2027-01-01': 'Ano Novo / Confraternização Universal — Feriado (sem estudo)',
+      '2027-02-08': 'Segunda-feira de Carnaval — Folga Festiva (sem estudo)',
+      '2027-02-09': 'Terça-feira de Carnaval — Feriado (sem estudo)',
+      '2027-02-10': 'Quarta-feira de Cinzas — Folga Festiva (sem estudo)',
+    };
+
+    const WEEK_DESCRIPTIONS = {
+      1:  { period: '14/12 a 18/12/26', focus: 'Início das Férias | Ciclo Completo + Penal I', festive: false },
+      2:  { period: '21/12 a 25/12/26', focus: 'Semana de Natal (Folga Qui 24 e Sex 25)', festive: true },
+      3:  { period: '28/12 a 01/01/27', focus: 'Semana de Ano Novo (Folga Qui 31 e Sex 01)', festive: true },
+      4:  { period: '04/01 a 08/01/27', focus: 'Retomada Integral | Ciclo Completo + Penal II', festive: false },
+      5:  { period: '11/01 a 15/01/27', focus: 'Ritmo Pleno | Civil I & II + Const. I + Penal I', festive: false },
+      6:  { period: '18/01 a 22/01/27', focus: 'Ritmo Pleno | Civil I & II + Const. I + Penal II', festive: false },
+      7:  { period: '25/01 a 29/01/27', focus: 'Ritmo Pleno | Civil I & II + Const. I + Penal I', festive: false },
+      8:  { period: '01/02 a 05/02/27', focus: 'Pré-Carnaval | Ciclo Completo + Penal II', festive: false },
+      9:  { period: '08/02 a 12/02/27', focus: 'Semana de Carnaval (Folga Seg 08 a Qua 10) + Penal I', festive: true },
+      10: { period: '15/02 a 19/02/27', focus: 'Pós-Carnaval | Ciclo Completo + Penal II', festive: false },
+      11: { period: '22/02 a 26/02/27', focus: 'Reta Final | Defeitos NJ, Extinção Obrig. + Penal I', festive: false },
+      12: { period: '01/03 a 05/03/27', focus: 'Reta Final | Invalidade, Inadimplemento + Penal II', festive: false },
+      13: { period: '08/03 a 12/03/27', focus: 'Fechamento das Ementas + Revisões Gerais + Penal I', festive: false },
+      14: { period: '15/03/2027 (Seg)', focus: 'Encerramento Oficial das Férias (Sessão Final de Inglês)', festive: false },
+    };
+
+    const TOPICS = {
+      civil1: [
+        '1. Sujeitos de Direito; Pessoa Natural; Personalidade Civil/Jurídica (início da personalidade e nascituro).',
+        '2. Capacidade de Direito e de Fato; Legitimação; Incapacidades; Maioridade Civil e Emancipação.',
+        '3. Extinção da Personalidade: Morte Real, Morte Presumida, Comoriência e Ausência.',
+        '4. Pessoa Jurídica (conceito, espécies, constituição, desconsideração e extinção) e Domicílio.',
+        '5. Direitos da Personalidade (características, tutela jurídica, nome, imagem, honra, privacidade e integridade).',
+        '6. Bens e Patrimônio (classificação dos bens no Código Civil: móveis/imóveis, fungíveis, divisíveis, públicos/particulares).',
+        '7. Teoria dos Fatos Jurídicos: Fato Jurídico em sentido estrito, Ato Jurídico e Negócio Jurídico.',
+        '8. Negócio Jurídico: Elementos de Existência e Requisitos de Validade (art. 104 do CC).',
+        '9. Eficácia do Negócio Jurídico: Elementos Acidentais (Condição, Termo e Encargo).',
+        '10. Defeitos dos Negócios Jurídicos: Erro, Dolo, Coação, Estado de Perigo, Lesão e Fraude contra Credores.',
+        '11. Teoria da Invalidade (Nulidade Absoluta e Anulabilidade / Nulidade Relativa) e Simulação.',
+        '12. Prescrição e Decadência (conceitos, diferenças, prazos, impedimento, suspensão e interrupção) + Revisão Civil I.',
+      ],
+      const1: [
+        '1. Noções, conceituação, natureza, estrutura e fontes do Direito Constitucional; relação com outras disciplinas.',
+        '2. Classificação das Constituições e Conceitos de Constituição (sociológico, jurídico, político e sincréticos).',
+        '3. Constitucionalismo (liberal e social), Estado Democrático de Direito, Constitucionalismo Popular e Democrático.',
+        '4. Neoconstitucionalismo e Novo Constitucionalismo Latino-Americano.',
+        '5. Poder Constituinte Originário, Poder Constituinte Derivado e Subnacional.',
+        '6. História do Constitucionalismo Brasileiro e a Constituição de 1988.',
+        '7. Hermenêutica Constitucional e Normas Constitucionais: aplicabilidade e efetividade.',
+        '8. Regras e Princípios; Conflitos entre Normas Constitucionais (interpretação e ponderação).',
+        '9. Recepção, Repristinação, Desconstitucionalização e Mutação Constitucional.',
+        '10. Descolonizar o Constitucionalismo; Povos Originários; Direito Constitucional Internacional e Transconstitucionalismo.',
+        '11. Crise Democrática, Constitucionalismo do Futuro e Desafios (sujeitos constituintes, desigualdade e democracia).',
+        '12. Introdução aos Direitos Fundamentais e Direitos da Nacionalidade + Revisão Geral de Constitucional I.',
+      ],
+      civil2: [
+        '1. Introdução ao Direito das Obrigações e Princípios (autonomia privada, boa-fé objetiva e função social).',
+        '2. Elementos e Estrutura da Relação Obrigacional; Fontes das Obrigações e Obrigações Naturais.',
+        '3. Modalidades (Parte 1): Obrigação de Dar Coisa Certa e de Dar Coisa Incerta.',
+        '4. Modalidades (Parte 2): Obrigações de Fazer, Não Fazer, Alternativas e Facultativas.',
+        '5. Modalidades (Parte 3): Obrigações Divisíveis, Indivisíveis e Solidárias (ativa e passiva).',
+        '6. Transmissão das Obrigações: Cessão de Crédito, Assunção de Dívida e Cessão de Posição Contratual.',
+        '7. Formas de Extinção (Parte 1): Pagamento Direto (sujeitos, objeto, prova, lugar e tempo do pagamento).',
+        '8. Formas de Extinção (Parte 2): Pagamento em Consignação, Pagamento com Sub-rogação e Imputação do Pagamento.',
+        '9. Formas de Extinção (Parte 3): Dação em Pagamento, Novação, Compensação, Confusão e Remissão das Dívidas.',
+        '10. Inadimplemento (Parte 1): Inadimplemento Absoluto vs. Relativo (Mora) e Adimplemento Substancial.',
+        '11. Inadimplemento (Parte 2): Perdas e Danos, Juros Legais, Cláusula Penal e Arras (Sinal) + Revisão Civil II.',
+      ],
+      penal1: [
+        '(a) Direito Penal: conceito, objeto, funções reais/declaradas e Ciências Criminais; (b) Direito Constitucional Penal, princípios de limitação e cláusulas criminalizadoras.',
+        '(c) História do Direito Penal brasileiro; (d) Teoria da Lei Penal: lei penal no tempo, no espaço e em relação às pessoas.',
+        '(e) Teoria do Delito: estrutura, funções e fundamentos; (f) Conduta punível: conceito, requisitos e ausência de ação.',
+        '(g) Teoria do Delito — Tipicidade (Parte 1): conceitos, estruturas, elementos objetivo/subjetivo, imputação objetiva e tipicidade conglobante.',
+        '(g) Teoria do Delito — Tipicidade (Parte 2): tipos dolosos e culposos; comissivos e omissivos; Erro (tipo e proibição).',
+        '(h) Ilicitude penal (conceitos, espécies, causas legais/supralegais de exclusão); (i) Culpabilidade (conceito, imputabilidade, consciência da ilicitude, exclusão e vulnerabilidade).',
+      ],
+      penal2: [
+        '1. Tentativa; 2. Concurso de Pessoas.',
+        '3. Conceito de Pena; 4. História da Pena; 5. Teoria da Pena; 6. Espécies de Pena (6.1 Privativa de liberdade, 6.2 Multa, 6.3 Restritiva de direitos/liberdade).',
+        '7. Aplicação da Pena: 7.1 Regime de cumprimento; 7.2 Progressão e regressão de regime; 7.3 Dosimetria da pena.',
+        '8. Alternativas Penais (8.1 Suspensão condicional da pena, 8.2 Livramento condicional, 8.3 Outras); 9. Efeitos secundários da Condenação; 10. Reabilitação.',
+        '11. Medidas de Segurança; 12. Ação Penal; 13. Extinção da Punibilidade.',
+      ],
+    };
+
+    const SYLLABUS_META = [
+      {
+        id: 'ingles',
+        name: 'Inglês (Cursinho)',
+        priority: 'Prioridade 1',
+        frequency: 'Seg (2h) + Ter/Qui/Sex (30min)',
+        totalHours: 43.0,
+        badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
+        bibliography: 'Material didático próprio do cursinho de inglês.',
+        topics: null,
+      },
+      {
+        id: 'civil1',
+        name: 'Direito Civil I — Parte Geral',
+        priority: 'Prioridade 2',
+        frequency: 'Todas as Terças (1h30) • 12 aulas',
+        totalHours: 18.0,
+        badgeClass: 'bg-fnd-light text-fnd border-fnd-border',
+        bibliography: 'Caio Mário da Silva Pereira (Vol. I); Francisco Amaral (Introdução); Orlando Gomes (Vol. I); Gustavo Tepedino & Milena Donato Oliva (Vol. 1). Compl.: Carlos Roberto Gonçalves; Cristiano Chaves de Farias & Nelson Rosenvald; Anderson Schreiber.',
+        topics: TOPICS.civil1,
+      },
+      {
+        id: 'civil2',
+        name: 'Direito Civil II — Obrigações',
+        priority: 'Prioridade 2',
+        frequency: 'Todas as Quintas (1h30) • 11 aulas',
+        totalHours: 16.5,
+        badgeClass: 'bg-rose-50 text-rose-800 border-rose-200',
+        bibliography: 'Gustavo Tepedino — Obrigações (Vol. 2); Caio Mário — Teoria Geral das Obrigações (Vol. II); Paulo Lôbo — Obrigações (Vol. 2); Carlos Roberto Gonçalves (Vol. 2); Sílvio de Salvo Venosa (Vol. 2).',
+        topics: TOPICS.civil2,
+      },
+      {
+        id: 'const1',
+        name: 'Direito Constitucional I',
+        priority: 'Prioridade 3',
+        frequency: 'Todas as Quartas (2h00) • 12 aulas',
+        totalHours: 24.0,
+        badgeClass: 'bg-slate-100 text-slateNavy border-slate-300',
+        bibliography: 'Cláudio Pereira de Souza Neto & Daniel Sarmento (2021); Luís Roberto Barroso (2020); Gilmar Mendes, Paulo Gonet Branco & Inocêncio Mártires Coelho; José Afonso da Silva; Artigos da Profa. Lilian Emerique (Alterio, Bonavides, Kalyvas, Marcelo Neves).',
+        topics: TOPICS.const1,
+      },
+      {
+        id: 'penal1',
+        name: 'Direito Penal I — Teoria do Delito',
+        priority: 'Prioridade 4 (Alternado)',
+        frequency: 'Sextas alternadas (1h30) • 6 aulas',
+        totalHours: 9.0,
+        badgeClass: 'bg-purple-50 text-purple-800 border-purple-200',
+        bibliography: 'Material de aula e doutrina de Parte Geral (Juarez Cirino dos Santos; Japiassú/Gueiros; Zaffaroni & Pierangeli).',
+        topics: TOPICS.penal1,
+      },
+      {
+        id: 'penal2',
+        name: 'Direito Penal II — Teoria da Pena',
+        priority: 'Prioridade 4 (Alternado)',
+        frequency: 'Sextas alternadas (1h30) • 5 aulas',
+        totalHours: 7.5,
+        badgeClass: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+        bibliography: 'Salo de Carvalho — Penas e Medidas de Segurança no Direito Penal Brasileiro; Japiassú & Gueiros — Direito Penal Vol. 1; Juarez Cirino dos Santos — Direito Penal: Parte Geral.',
+        topics: TOPICS.penal2,
+      },
+    ];
+
+    const SUBJECT_BADGES = {
+      ingles: { label: 'Inglês', cls: 'bg-blue-50 text-blue-700 border-blue-200' },
+      civil1: { label: 'Civil I', cls: 'bg-fnd-light text-fnd border-fnd-border' },
+      civil2: { label: 'Civil II', cls: 'bg-rose-50 text-rose-800 border-rose-200' },
+      const1: { label: 'Constitucional I', cls: 'bg-slate-100 text-slateNavy border-slate-300' },
+      penal1: { label: 'Penal I', cls: 'bg-purple-50 text-purple-800 border-purple-200' },
+      penal2: { label: 'Penal II', cls: 'bg-indigo-50 text-indigo-800 border-indigo-200' },
+    };
+
+    // =========================================================================
+    // 2. GERAÇÃO EXATA DOS 66 DIAS ÚTEIS (SEM BUG DE FUSO HORÁRIO)
+    // =========================================================================
+    function formatDateKey(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatDateBR(d) {
+      const day = String(d.getDate()).padStart(2, '0');
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      return `${day}/${m}`;
+    }
+
+    function formatHours(h) {
+      return h.toFixed(1).replace('.', ',') + 'h';
+    }
+
+    function formatPct(p) {
+      return p.toFixed(1).replace('.', ',') + '%';
+    }
+
+    const DAY_SHORT = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
+
+    function buildScheduleData() {
+      const days = [];
+      const start = new Date(2026, 11, 14); // 14/12/2026 (Segunda)
+      const end = new Date(2027, 2, 15);    // 15/03/2027 (Segunda)
+
+      let idxCivil1 = 0;
+      let idxConst1 = 0;
+      let idxCivil2 = 0;
+      let idxPenal1 = 0;
+      let idxPenal2 = 0;
+      let fridayStudyCount = 0;
+
+      for (let d = new Date(start.getFullYear(), start.getMonth(), start.getDate()); d <= end; d.setDate(d.getDate() + 1)) {
+        const dow = d.getDay();
+        if (dow === 0 || dow === 6) continue; // Pula sábados e domingos
+
+        const diffDays = Math.round((d - start) / (1000 * 60 * 60 * 24));
+        const week = Math.floor(diffDays / 7) + 1;
+        const dateKey = formatDateKey(d);
+        const dateBR = formatDateBR(d);
+        const dayShort = DAY_SHORT[dow];
+
+        if (HOLIDAYS[dateKey]) {
+          days.push({
+            id: dateKey,
+            week,
+            dateBR,
+            dayShort,
+            isHoliday: true,
+            holidayLabel: HOLIDAYS[dateKey],
+            totalHours: 0,
+            activities: [],
+            subjects: [],
+          });
+          continue;
+        }
+
+        const activities = [];
+        const subjects = [];
+
+        if (dow === 1) {
+          // Segunda: Inglês 2,0h
+          subjects.push('ingles');
+          activities.push({
+            subject: 'ingles',
+            pillar: 'ingles',
+            hours: 2.0,
+            text: 'Horário dedicado ao cursinho / aula e prática livre (sem conteúdo fixo).',
+          });
+        } else if (dow === 2) {
+          // Terça: Civil I 1,5h + Inglês 0,5h
+          const topicIndex = idxCivil1++;
+          subjects.push('civil1', 'ingles');
+          activities.push({
+            subject: 'civil1',
+            pillar: 'civil',
+            hours: 1.5,
+            topicIndex,
+            text: TOPICS.civil1[topicIndex],
+          });
+          activities.push({
+            subject: 'ingles',
+            pillar: 'ingles',
+            hours: 0.5,
+            text: 'Tarefa / revisão rápida do cursinho.',
+          });
+        } else if (dow === 3) {
+          // Quarta: Constitucional I 2,0h
+          const topicIndex = idxConst1++;
+          subjects.push('const1');
+          activities.push({
+            subject: 'const1',
+            pillar: 'const',
+            hours: 2.0,
+            topicIndex,
+            text: TOPICS.const1[topicIndex],
+          });
+        } else if (dow === 4) {
+          // Quinta: Civil II 1,5h + Inglês 0,5h
+          const topicIndex = idxCivil2++;
+          subjects.push('civil2', 'ingles');
+          activities.push({
+            subject: 'civil2',
+            pillar: 'civil',
+            hours: 1.5,
+            topicIndex,
+            text: TOPICS.civil2[topicIndex],
+          });
+          activities.push({
+            subject: 'ingles',
+            pillar: 'ingles',
+            hours: 0.5,
+            text: 'Tarefa / revisão rápida do cursinho.',
+          });
+        } else if (dow === 5) {
+          // Sexta: Penal I/II alternado 1,5h + Inglês 0,5h
+          fridayStudyCount++;
+          const isPenal1 = fridayStudyCount % 2 === 1;
+          if (isPenal1) {
+            const topicIndex = idxPenal1++;
+            subjects.push('penal1', 'ingles');
+            activities.push({
+              subject: 'penal1',
+              pillar: 'penal',
+              hours: 1.5,
+              topicIndex,
+              text: TOPICS.penal1[topicIndex],
+            });
+          } else {
+            const topicIndex = idxPenal2++;
+            subjects.push('penal2', 'ingles');
+            activities.push({
+              subject: 'penal2',
+              pillar: 'penal',
+              hours: 1.5,
+              topicIndex,
+              text: TOPICS.penal2[topicIndex],
+            });
+          }
+          activities.push({
+            subject: 'ingles',
+            pillar: 'ingles',
+            hours: 0.5,
+            text: 'Tarefa / revisão rápida do cursinho.',
+          });
+        }
+
+        days.push({
+          id: dateKey,
+          week,
+          dateBR,
+          dayShort,
+          isHoliday: false,
+          totalHours: 2.0,
+          activities,
+          subjects,
+        });
+      }
+
+      return days;
+    }
+
+    const SCHEDULE = buildScheduleData();
+
+    // =========================================================================
+    // 3. ESTADO PERSISTENTE (localStorage)
+    // =========================================================================
+    let appState = {
+      completed: {}, // { '2026-12-14': true }
+      notes: {},     // { '2026-12-14': 'Texto...' }
+    };
+
+    let activeTab = 'dashboard';
+    let selectedSubjectFilter = 'all';
+    let chartPillars = null;
+    let chartWeeks = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          appState.completed = parsed.completed || {};
+          appState.notes = parsed.notes || {};
+        }
+      } catch (err) {
+        console.error('Erro ao carregar localStorage:', err);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (err) {
+        console.error('Erro ao salvar localStorage:', err);
+      }
+    }
+
+    // =========================================================================
+    // 4. CÁLCULO DE MÉTRICAS E KPIs
+    // =========================================================================
+    function computeMetrics() {
+      const totalPlannedHours = 118.0;
+      const totalStudyDays = 59;
+      let doneHours = 0;
+      let doneDays = 0;
+
+      const pillars = {
+        ingles: { id: 'ingles', name: '1. Inglês (Prioridade 1)', desc: 'Seg 2h + Ter/Qui/Sex 30min', planned: 0, done: 0, sessions: 0, doneSessions: 0, color: '#2563EB' },
+        civil:  { id: 'civil',  name: '2. Direito Civil — I e II (Prioridade 2)', desc: 'Civil I (Ter 1h30) e Civil II (Qui 1h30) na mesma semana', planned: 0, done: 0, sessions: 0, doneSessions: 0, color: '#5C1A2A' },
+        const:  { id: 'const',  name: '3. Direito Constitucional I (Prioridade 3)', desc: 'Quartas 2h00 — Teoria da Constituição', planned: 0, done: 0, sessions: 0, doneSessions: 0, color: '#2B3A4A' },
+        penal:  { id: 'penal',  name: '4. Direito Penal — I e II (Prioridade 4)', desc: 'Sextas 1h30 — Alternando Penal I e Penal II', planned: 0, done: 0, sessions: 0, doneSessions: 0, color: '#7C3AED' },
+      };
+
+      const subjects = {
+        civil1: { id: 'civil1', name: 'Civil I', planned: 0, done: 0, totalClasses: 0, doneClasses: 0, completedTopics: new Set() },
+        civil2: { id: 'civil2', name: 'Civil II', planned: 0, done: 0, totalClasses: 0, doneClasses: 0, completedTopics: new Set() },
+        const1: { id: 'const1', name: 'Constitucional I', planned: 0, done: 0, totalClasses: 0, doneClasses: 0, completedTopics: new Set() },
+        penal1: { id: 'penal1', name: 'Penal I', planned: 0, done: 0, totalClasses: 0, doneClasses: 0, completedTopics: new Set() },
+        penal2: { id: 'penal2', name: 'Penal II', planned: 0, done: 0, totalClasses: 0, doneClasses: 0, completedTopics: new Set() },
+        ingles: { id: 'ingles', name: 'Inglês', planned: 0, done: 0, totalClasses: 0, doneClasses: 0, completedTopics: new Set() },
+      };
+
+      const weeks = {};
+      for (let w = 1; w <= 14; w++) {
+        weeks[w] = {
+          week: w,
+          ...WEEK_DESCRIPTIONS[w],
+          plannedHours: 0,
+          doneHours: 0,
+          totalDays: 0,
+          doneDays: 0,
+        };
+      }
+
+      SCHEDULE.forEach((day) => {
+        if (day.isHoliday) return;
+        const isDone = Boolean(appState.completed[day.id]);
+
+        weeks[day.week].plannedHours += day.totalHours;
+        weeks[day.week].totalDays += 1;
+
+        if (isDone) {
+          doneHours += day.totalHours;
+          doneDays += 1;
+          weeks[day.week].doneHours += day.totalHours;
+          weeks[day.week].doneDays += 1;
+        }
+
+        day.activities.forEach((act) => {
+          const p = pillars[act.pillar];
+          p.planned += act.hours;
+          p.sessions += 1;
+          if (isDone) {
+            p.done += act.hours;
+            p.doneSessions += 1;
+          }
+
+          const s = subjects[act.subject];
+          s.planned += act.hours;
+          s.totalClasses += 1;
+          if (isDone) {
+            s.done += act.hours;
+            s.doneClasses += 1;
+            if (typeof act.topicIndex === 'number') {
+              s.completedTopics.add(act.topicIndex);
+            }
+          }
+        });
+      });
+
+      const overallPct = (doneHours / totalPlannedHours) * 100;
+      return {
+        totalPlannedHours,
+        totalStudyDays,
+        doneHours,
+        doneDays,
+        remainingHours: totalPlannedHours - doneHours,
+        overallPct,
+        pillars: Object.values(pillars),
+        subjects,
+        weeks: Object.values(weeks),
+      };
+    }
+
+    // =========================================================================
+    // 5. RENDERIZAÇÃO: HEADER, DASHBOARD, GRÁFICOS, CRONOGRAMA E EMENTAS
+    // =========================================================================
+    function updateAllViews() {
+      const m = computeMetrics();
+      renderHeaderKPIs(m);
+      renderDashboard(m);
+      updateCharts(m);
+      renderSchedule();
+      renderSyllabus(m);
+      lucide.createIcons();
+    }
+
+    function renderHeaderKPIs(m) {
+      document.getElementById('header-pct').textContent = formatPct(m.overallPct);
+      document.getElementById('header-hours').textContent = `${formatHours(m.doneHours)} / 118,0h`;
+      document.getElementById('header-days').textContent = `${m.doneDays}/59 dias`;
+      document.getElementById('header-progress-bar').style.width = `${m.overallPct}%`;
+    }
+
+    function renderDashboard(m) {
+      // 5 KPIs do topo
+      document.getElementById('kpi-hours-done').textContent = formatHours(m.doneHours);
+      document.getElementById('kpi-hours-rem').textContent = `Restam ${formatHours(m.remainingHours)}`;
+      document.getElementById('kpi-pct-done').textContent = formatPct(m.overallPct);
+      document.getElementById('kpi-pct-bar').style.width = `${m.overallPct}%`;
+      document.getElementById('kpi-days-done').textContent = `${m.doneDays} de ${m.totalStudyDays}`;
+
+      // Seção 1: Pilares
+      const pillarsEl = document.getElementById('pillars-container');
+      pillarsEl.innerHTML = m.pillars.map((p) => {
+        const pct = p.planned > 0 ? (p.done / p.planned) * 100 : 0;
+        const rem = p.planned - p.done;
+        return `
+          <div class="p-3.5 rounded-xl border border-gray-100 bg-cream/60 hover:border-fnd-border transition-colors">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+              <div>
+                <div class="font-bold text-sm text-gray-900">${p.name}</div>
+                <div class="text-xs text-gray-500">${p.desc} • ${p.doneSessions}/${p.sessions} sessões</div>
+              </div>
+              <div class="flex items-center gap-3 text-xs font-semibold">
+                <span class="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">${formatHours(p.done)} feitas</span>
+                <span class="text-gray-500">de ${formatHours(p.planned)}</span>
+                <span class="text-fnd font-bold w-12 text-right">${formatPct(pct)}</span>
+              </div>
+            </div>
+            <div class="w-full h-2.5 bg-gray-200/80 rounded-full overflow-hidden">
+              <div class="h-full rounded-full progress-transition" style="width: ${pct}%; background-color: ${p.color};"></div>
+            </div>
+            <div class="text-[11px] text-gray-400 mt-1 text-right">Restante: ${formatHours(rem)}</div>
+          </div>
+        `;
+      }).join('') + `
+        <div class="p-3.5 rounded-xl bg-fnd text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="font-bold text-sm">TOTAL GERAL DAS FÉRIAS</div>
+          <div class="flex items-center gap-4 text-xs sm:text-sm font-semibold">
+            <span>Planejado: 118,0h</span>
+            <span>Realizado: ${formatHours(m.doneHours)}</span>
+            <span class="bg-white/20 px-2.5 py-0.5 rounded-lg font-bold">${formatPct(m.overallPct)}</span>
+          </div>
+        </div>
+      `;
+
+      // Seção 1B: 5 Ementas Jurídicas
+      const lawIds = ['civil1', 'civil2', 'const1', 'penal1', 'penal2'];
+      const lawEl = document.getElementById('law-subjects-grid');
+      lawEl.innerHTML = lawIds.map((id) => {
+        const s = m.subjects[id];
+        const pct = s.planned > 0 ? (s.done / s.planned) * 100 : 0;
+        const badge = SUBJECT_BADGES[id];
+        return `
+          <div class="p-4 rounded-xl border border-gray-200/80 bg-cream/50 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="text-xs font-bold px-2 py-0.5 rounded-md border ${badge.cls}">${s.name}</span>
+                <span class="text-xs font-extrabold text-fnd">${formatPct(pct)}</span>
+              </div>
+              <div class="text-lg font-extrabold text-gray-900">${s.doneClasses} <span class="text-xs font-medium text-gray-500">de ${s.totalClasses} aulas</span></div>
+              <div class="text-xs text-gray-500 mt-0.5">${formatHours(s.done)} / ${formatHours(s.planned)}</div>
+            </div>
+            <div class="w-full h-2 bg-gray-200 rounded-full overflow-hidden mt-3">
+              <div class="h-full bg-emerald-500 rounded-full progress-transition" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Seção 2: Tabela Semana a Semana
+      const weeksBody = document.getElementById('weeks-table-body');
+      weeksBody.innerHTML = m.weeks.map((w) => {
+        const pct = w.plannedHours > 0 ? (w.doneHours / w.plannedHours) * 100 : 0;
+        const rowBg = w.festive ? 'bg-amber-50/70 hover:bg-amber-100/60' : 'hover:bg-fnd-light/40';
+        const badgeWeek = w.festive
+          ? 'bg-amber-100 text-amber-800 border-amber-300'
+          : 'bg-fnd-light text-fnd border-fnd-border';
+        return `
+          <tr onclick="jumpToWeek(${w.week})" class="${rowBg} cursor-pointer transition-colors">
+            <td class="py-3 px-4 whitespace-nowrap">
+              <span class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-lg border ${badgeWeek}">
+                ${w.festive ? '🎉 ' : ''}Semana ${String(w.week).padStart(2, '0')}
+              </span>
+            </td>
+            <td class="py-3 px-4 whitespace-nowrap font-medium text-gray-700 text-xs sm:text-sm">${w.period}</td>
+            <td class="py-3 px-4 text-gray-600 text-xs sm:text-sm">${w.focus}</td>
+            <td class="py-3 px-4 text-center whitespace-nowrap text-xs font-semibold">
+              <span class="text-emerald-700">${formatHours(w.doneHours)}</span>
+              <span class="text-gray-400">/ ${formatHours(w.plannedHours)}</span>
+            </td>
+            <td class="py-3 px-4 text-center whitespace-nowrap text-xs font-semibold text-gray-700">
+              ${w.doneDays}/${w.totalDays}
+            </td>
+            <td class="py-3 px-4">
+              <div class="flex items-center gap-2">
+                <div class="flex-1 h-2 bg-gray-200 rounded-full overflow-hidden">
+                  <div class="h-full bg-emerald-500 rounded-full progress-transition" style="width: ${pct}%"></div>
+                </div>
+                <span class="text-xs font-bold text-gray-700 w-10 text-right">${Math.round(pct)}%</span>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function updateCharts(m) {
+      const pillarLabels = ['Inglês', 'Civil I & II', 'Const. I', 'Penal I & II'];
+      const pillarPlanned = m.pillars.map((p) => p.planned);
+      const pillarDone = m.pillars.map((p) => p.done);
+
+      if (!chartPillars) {
+        const ctx1 = document.getElementById('chart-pillars').getContext('2d');
+        chartPillars = new Chart(ctx1, {
+          type: 'bar',
+          data: {
+            labels: pillarLabels,
+            datasets: [
+              { label: 'Planejado (h)', data: pillarPlanned, backgroundColor: '#5C1A2A', borderRadius: 6 },
+              { label: 'Realizado (h)', data: pillarDone, backgroundColor: '#10B981', borderRadius: 6 },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, font: { family: 'Plus Jakarta Sans', size: 12 } } } },
+            scales: {
+              y: { beginAtZero: true, grid: { color: '#F3F4F6' } },
+              x: { grid: { display: false } },
+            },
+          },
+        });
+      } else {
+        chartPillars.data.datasets[1].data = pillarDone;
+        chartPillars.update();
+      }
+
+      const weekLabels = m.weeks.map((w) => `S${String(w.week).padStart(2, '0')}`);
+      const weekPlanned = m.weeks.map((w) => w.plannedHours);
+      const weekDone = m.weeks.map((w) => w.doneHours);
+
+      if (!chartWeeks) {
+        const ctx2 = document.getElementById('chart-weeks').getContext('2d');
+        chartWeeks = new Chart(ctx2, {
+          type: 'bar',
+          data: {
+            labels: weekLabels,
+            datasets: [
+              { label: 'Planejado (h)', data: weekPlanned, backgroundColor: '#2B3A4A', borderRadius: 4 },
+              { label: 'Realizado (h)', data: weekDone, backgroundColor: '#10B981', borderRadius: 4 },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, font: { family: 'Plus Jakarta Sans', size: 12 } } } },
+            scales: {
+              y: { beginAtZero: true, max: 12, grid: { color: '#F3F4F6' } },
+              x: { grid: { display: false } },
+            },
+          },
+        });
+      } else {
+        chartWeeks.data.datasets[1].data = weekDone;
+        chartWeeks.update();
+      }
+    }
+
+    // =========================================================================
+    // 6. RENDERIZAÇÃO DO CRONOGRAMA DIÁRIO (CARDS TÁTEIS)
+    // =========================================================================
+    function initFilters() {
+      const weekSelect = document.getElementById('filter-week');
+      for (let w = 1; w <= 14; w++) {
+        const opt = document.createElement('option');
+        opt.value = String(w);
+        opt.textContent = `Semana ${String(w).padStart(2, '0')} (${WEEK_DESCRIPTIONS[w].period})`;
+        weekSelect.appendChild(opt);
+      }
+
+      renderSubjectChips();
+    }
+
+    function renderSubjectChips() {
+      const chips = [
+        { id: 'all', label: 'Todas' },
+        { id: 'ingles', label: 'Inglês' },
+        { id: 'civil1', label: 'Civil I' },
+        { id: 'civil2', label: 'Civil II' },
+        { id: 'const1', label: 'Constitucional I' },
+        { id: 'penal1', label: 'Penal I' },
+        { id: 'penal2', label: 'Penal II' },
+      ];
+      const container = document.getElementById('subject-chips');
+      container.innerHTML = chips.map((c) => {
+        const active = selectedSubjectFilter === c.id;
+        return `
+          <button onclick="setSubjectFilter('${c.id}')" class="px-3 py-1 rounded-full text-xs font-semibold transition-all border ${
+            active
+              ? 'bg-fnd text-white border-fnd shadow-xs'
+              : 'bg-cream text-gray-600 border-gray-200 hover:border-fnd/40 hover:text-fnd'
+          }">
+            ${c.label}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function setSubjectFilter(id) {
+      selectedSubjectFilter = id;
+      renderSubjectChips();
+      renderSchedule();
+    }
+
+    function renderSchedule() {
+      const weekFilter = document.getElementById('filter-week').value;
+      const statusFilter = document.getElementById('filter-status').value;
+      const searchFilter = document.getElementById('filter-search').value.trim().toLowerCase();
+
+      const filtered = SCHEDULE.filter((day) => {
+        if (weekFilter !== 'all' && String(day.week) !== weekFilter) return false;
+
+        if (statusFilter === 'holiday' && !day.isHoliday) return false;
+        if (statusFilter === 'pending' && (day.isHoliday || appState.completed[day.id])) return false;
+        if (statusFilter === 'completed' && (day.isHoliday || !appState.completed[day.id])) return false;
+
+        if (selectedSubjectFilter !== 'all') {
+          if (day.isHoliday || !day.subjects.includes(selectedSubjectFilter)) return false;
+        }
+
+        if (searchFilter) {
+          const haystack = [
+            day.dateBR,
+            day.holidayLabel || '',
+            ...day.activities.map((a) => `${SUBJECT_BADGES[a.subject].label} ${a.text}`),
+            appState.notes[day.id] || '',
+          ].join(' ').toLowerCase();
+          if (!haystack.includes(searchFilter)) return false;
+        }
+
+        return true;
+      });
+
+      const container = document.getElementById('schedule-container');
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-gray-200 p-10 text-center">
+            <i data-lucide="calendar-x" class="w-10 h-10 text-gray-300 mx-auto mb-3"></i>
+            <p class="text-gray-700 font-semibold">Nenhum dia encontrado com os filtros selecionados.</p>
+            <button onclick="clearScheduleFilters()" class="mt-3 px-4 py-2 rounded-xl bg-fnd-light text-fnd text-xs font-bold hover:bg-fnd hover:text-white transition-colors">
+              Limpar filtros
+            </button>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      // Agrupar por semana
+      const grouped = {};
+      filtered.forEach((day) => {
+        if (!grouped[day.week]) grouped[day.week] = [];
+        grouped[day.week].push(day);
+      });
+
+      container.innerHTML = Object.keys(grouped).map((weekNum) => {
+        const wInfo = WEEK_DESCRIPTIONS[weekNum];
+        const allWeekDays = SCHEDULE.filter((d) => d.week === Number(weekNum) && !d.isHoliday);
+        const doneInWeek = allWeekDays.filter((d) => appState.completed[d.id]).length;
+        const pctWeek = allWeekDays.length > 0 ? (doneInWeek / allWeekDays.length) * 100 : 0;
+
+        const cardsHtml = grouped[weekNum].map((day) => {
+          if (day.isHoliday) {
+            return `
+              <div class="rounded-2xl border border-amber-300 bg-amber-50/90 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-4">
+                  <div class="w-14 h-14 rounded-xl bg-amber-100 border border-amber-200 flex flex-col items-center justify-center shrink-0 text-amber-900">
+                    <span class="text-[10px] font-bold tracking-wider">${day.dayShort}</span>
+                    <span class="text-sm font-extrabold">${day.dateBR}</span>
+                  </div>
+                  <div>
+                    <span class="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-200/70 text-amber-900 mb-1">
+                      🎉 Folga Festiva • 0,0h
+                    </span>
+                    <p class="text-sm font-semibold text-amber-950">${day.holidayLabel}</p>
+                  </div>
+                </div>
+              </div>
+            `;
+          }
+
+          const isDone = Boolean(appState.completed[day.id]);
+          const noteVal = (appState.notes[day.id] || '').replace(/"/g, '&quot;');
+
+          const cardClasses = isDone
+            ? 'bg-emerald-50/75 border-emerald-400 border-l-4 border-l-emerald-500 shadow-xs'
+            : 'bg-white border-gray-200/90 border-l-4 border-l-fnd hover:shadow-md';
+
+          const badgesHtml = day.subjects.map((s) => {
+            const b = SUBJECT_BADGES[s];
+            return `<span class="text-[11px] font-bold px-2 py-0.5 rounded-md border ${b.cls}">${b.label}</span>`;
+          }).join('');
+
+          const activitiesHtml = day.activities.map((act) => `
+            <div class="flex items-start gap-2 text-sm text-gray-700 leading-relaxed">
+              <span class="mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${isDone ? 'bg-emerald-500' : 'bg-fnd'}"></span>
+              <div>
+                <span class="font-bold text-gray-900">${SUBJECT_BADGES[act.subject].label} (${formatHours(act.hours)}):</span>
+                <span class="${isDone ? 'text-gray-600' : 'text-gray-700'}">${act.text}</span>
+              </div>
+            </div>
+          `).join('');
+
+          return `
+            <div class="rounded-2xl border p-4 sm:p-5 card-transition ${cardClasses}">
+              <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <!-- Esquerda: Data + Conteúdo -->
+                <div class="flex items-start gap-3.5 sm:gap-4 flex-1">
+                  <div class="w-14 h-14 rounded-xl flex flex-col items-center justify-center shrink-0 border ${
+                    isDone ? 'bg-emerald-100 border-emerald-300 text-emerald-900' : 'bg-fnd-light border-fnd-border text-fnd'
+                  }">
+                    <span class="text-[10px] font-bold tracking-wider">${day.dayShort}</span>
+                    <span class="text-sm font-extrabold">${day.dateBR}</span>
+                  </div>
+
+                  <div class="flex-1 min-w-0 space-y-2">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      ${badgesHtml}
+                      <span class="text-[11px] font-semibold text-gray-500 ml-1 inline-flex items-center gap-1">
+                        <i data-lucide="clock" class="w-3 h-3"></i> 2,0h
+                      </span>
+                    </div>
+                    <div class="space-y-1.5">
+                      ${activitiesHtml}
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Direita: Botão Tátil de Concluir -->
+                <div class="flex lg:flex-col items-center justify-end shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-gray-100">
+                  <button
+                    onclick="toggleDay('${day.id}')"
+                    class="w-full sm:w-auto min-w-[160px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm transition-all active:scale-95 cursor-pointer ${
+                      isDone
+                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'
+                        : 'bg-white hover:bg-fnd text-fnd hover:text-white border-2 border-fnd/80 shadow-xs'
+                    }"
+                  >
+                    <i data-lucide="${isDone ? 'check-circle-2' : 'circle'}" class="w-4 h-4"></i>
+                    <span>${isDone ? 'Concluído!' : 'Concluir dia'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Rodapé discreto de anotações -->
+              <div class="mt-3.5 pt-3 border-t ${isDone ? 'border-emerald-200/70' : 'border-gray-100'}">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="pencil-line" class="w-3.5 h-3.5 text-gray-400 shrink-0"></i>
+                  <input
+                    type="text"
+                    value="${noteVal}"
+                    oninput="saveNote('${day.id}', this.value)"
+                    placeholder="Anotações ou dúvidas deste dia (salva automaticamente)..."
+                    class="w-full bg-transparent text-xs text-gray-600 placeholder-gray-400 focus:outline-none focus:text-gray-900"
+                  />
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="space-y-3">
+            <!-- Cabeçalho da Semana -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <span class="px-3 py-1 rounded-lg text-xs font-extrabold ${
+                  wInfo.festive ? 'bg-amber-100 text-amber-900' : 'bg-fnd text-white'
+                }">
+                  Semana ${String(weekNum).padStart(2, '0')}
+                </span>
+                <span class="text-sm font-bold text-gray-800">${wInfo.period}</span>
+                <span class="text-xs text-gray-500 hidden sm:inline">• ${wInfo.focus}</span>
+              </div>
+              <div class="flex items-center gap-2.5">
+                <span class="text-xs font-bold ${doneInWeek === allWeekDays.length ? 'text-emerald-600' : 'text-gray-600'}">
+                  ${doneInWeek}/${allWeekDays.length} concluídos
+                </span>
+                <div class="w-24 h-2 bg-gray-200 rounded-full overflow-hidden">
+                  <div class="h-full bg-emerald-500 rounded-full progress-transition" style="width: ${pctWeek}%"></div>
+                </div>
+              </div>
+            </div>
+            <div class="space-y-3">
+              ${cardsHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function clearScheduleFilters() {
+      document.getElementById('filter-week').value = 'all';
+      document.getElementById('filter-status').value = 'all';
+      document.getElementById('filter-search').value = '';
+      selectedSubjectFilter = 'all';
+      renderSubjectChips();
+      renderSchedule();
+    }
+
+    // =========================================================================
+    // 7. RENDERIZAÇÃO DA ABA EMENTAS & BIBLIOGRAFIA
+    // =========================================================================
+    function renderSyllabus(m) {
+      const grid = document.getElementById('syllabus-grid');
+      grid.innerHTML = SYLLABUS_META.map((item) => {
+        const stats = m.subjects[item.id];
+        const pct = stats.planned > 0 ? (stats.done / stats.planned) * 100 : 0;
+
+        let topicsHtml = '';
+        if (item.topics) {
+          topicsHtml = `
+            <div class="mt-4 space-y-2 max-h-72 overflow-y-auto pr-1">
+              ${item.topics.map((t, idx) => {
+                const done = stats.completedTopics.has(idx);
+                return `
+                  <div class="flex items-start gap-2 text-xs p-2 rounded-lg ${done ? 'bg-emerald-50/80 text-emerald-900' : 'bg-cream text-gray-700'}">
+                    <i data-lucide="${done ? 'check-circle-2' : 'circle'}" class="w-4 h-4 shrink-0 mt-0.5 ${done ? 'text-emerald-600' : 'text-gray-300'}"></i>
+                    <span class="${done ? 'line-through opacity-80' : ''}">${t}</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        } else {
+          topicsHtml = `
+            <div class="mt-4 p-3 rounded-xl bg-blue-50/60 border border-blue-100 text-xs text-blue-900">
+              Horários fixos reservados todas as semanas para aulas, tarefas e prática livre do cursinho de inglês (${stats.doneClasses}/${stats.totalClasses} sessões concluídas).
+            </div>
+          `;
+        }
+
+        return `
+          <div class="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-start justify-between gap-2 mb-2">
+                <div>
+                  <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${item.badgeClass} mb-1.5">
+                    ${item.priority}
+                  </span>
+                  <h3 class="text-base font-bold text-gray-900">${item.name}</h3>
+                  <p class="text-xs text-gray-500 mt-0.5">${item.frequency} • Total: ${formatHours(item.totalHours)}</p>
+                </div>
+                <span class="text-sm font-extrabold text-fnd shrink-0">${formatPct(pct)}</span>
+              </div>
+
+              <div class="w-full h-2 bg-gray-100 rounded-full overflow-hidden mt-2">
+                <div class="h-full bg-emerald-500 rounded-full progress-transition" style="width: ${pct}%"></div>
+              </div>
+
+              ${topicsHtml}
+            </div>
+
+            <div class="mt-4 pt-3.5 border-t border-gray-100">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-1 flex items-center gap-1.5">
+                <i data-lucide="library" class="w-3.5 h-3.5"></i> Bibliografia Indicada
+              </div>
+              <p class="text-xs text-gray-600 leading-relaxed">${item.bibliography}</p>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Lista de datas festivas
+      const holEl = document.getElementById('holidays-summary-list');
+      holEl.innerHTML = Object.entries(HOLIDAYS).map(([key, label]) => {
+        const [y, mo, d] = key.split('-');
+        return `
+          <div class="bg-white/90 border border-amber-200 rounded-xl px-3.5 py-2.5 flex items-center gap-3">
+            <span class="text-xs font-extrabold text-amber-800 bg-amber-100 px-2 py-1 rounded-lg">${d}/${mo}/${y.slice(2)}</span>
+            <span class="text-xs font-medium text-amber-950">${label.split('—')[0].trim()}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 8. INTERAÇÕES: CHECK, NOTAS, NAVEGAÇÃO, BACKUP, MODAL E TOAST
+    // =========================================================================
+    function toggleDay(dayId) {
+      const wasDone = Boolean(appState.completed[dayId]);
+      if (wasDone) {
+        delete appState.completed[dayId];
+        showToast('Dia desmarcado (-2,0h nos KPIs).', 'neutral');
+      } else {
+        appState.completed[dayId] = true;
+        showToast('+2,0h adicionadas aos KPIs! Excelente!', 'success');
+      }
+      saveState();
+      updateAllViews();
+    }
+
+    function saveNote(dayId, text) {
+      if (text.trim() === '') {
+        delete appState.notes[dayId];
+      } else {
+        appState.notes[dayId] = text;
+      }
+      saveState();
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      ['dashboard', 'schedule', 'syllabus'].forEach((t) => {
+        const sec = document.getElementById(`tab-${t}`);
+        const btn = document.getElementById(`nav-${t}`);
+        if (t === tab) {
+          sec.classList.remove('hidden');
+          btn.classList.remove('tab-btn-inactive');
+          btn.classList.add('tab-btn-active');
+        } else {
+          sec.classList.add('hidden');
+          btn.classList.remove('tab-btn-active');
+          btn.classList.add('tab-btn-inactive');
+        }
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (tab === 'dashboard' && chartPillars && chartWeeks) {
+        chartPillars.resize();
+        chartWeeks.resize();
+      }
+    }
+
+    function jumpToWeek(weekNum) {
+      document.getElementById('filter-week').value = String(weekNum);
+      document.getElementById('filter-status').value = 'all';
+      document.getElementById('filter-search').value = '';
+      selectedSubjectFilter = 'all';
+      renderSubjectChips();
+      renderSchedule();
+      switchTab('schedule');
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const style = type === 'success'
+        ? 'bg-emerald-600 text-white'
+        : 'bg-slateNavy text-white';
+
+      toast.className = `toast-enter pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-semibold flex items-center gap-2 ${style}`;
+      toast.innerHTML = `<i data-lucide="${type === 'success' ? 'check-circle-2' : 'info'}" class="w-4 h-4"></i><span>${message}</span>`;
+      container.appendChild(toast);
+      lucide.createIcons();
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        toast.style.transition = 'all 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 2400);
+    }
+
+    // Exportar / Importar Backup JSON
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'backup_cronograma_direito_ufrj.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON exportado com sucesso!', 'success');
+    }
+
+    function triggerImport() {
+      document.getElementById('import-file-input').click();
+    }
+
+    function handleImportFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && typeof parsed === 'object') {
+            appState.completed = parsed.completed || {};
+            appState.notes = parsed.notes || {};
+            saveState();
+            updateAllViews();
+            showToast('Backup importado e KPIs atualizados!', 'success');
+          }
+        } catch (err) {
+          showToast('Arquivo de backup inválido.', 'neutral');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    // Modal de Zerar Progresso
+    function openResetModal() {
+      const modal = document.getElementById('reset-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeResetModal() {
+      const modal = document.getElementById('reset-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function confirmResetProgress() {
+      appState = { completed: {}, notes: {} };
+      saveState();
+      closeResetModal();
+      updateAllViews();
+      showToast('Progresso zerado com sucesso.', 'neutral');
+    }
+
+    // =========================================================================
+    // 9. INICIALIZAÇÃO
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      initFilters();
+      updateAllViews();
+    });
+  </script>
+</body>
+</html>
